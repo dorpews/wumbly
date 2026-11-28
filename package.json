@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "A small, runtime-friendly command framework for Fluxer bots.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dorpews/wumbly.git"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
