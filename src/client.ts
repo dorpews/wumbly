@@ -11,8 +11,8 @@ import { CommandStore } from './commands/store';
 import type { Command } from './commands/command';
 import type { Middleware } from './commands/middleware';
 import type { CommandContext } from './commands/types';
-import { isListener, type Listener } from './events/listener';
-import { ListenerStore } from './events/store';
+import { isEvent, type Event } from './events/event';
+import { EventStore } from './events/event-store';
 import { loadDirectory } from './loaders/load';
 import type { LoadedModules } from './loaders/load';
 import type {
@@ -44,12 +44,13 @@ export interface ResolvedClientOptions {
   cacheBust: boolean;
   messages: ClientMessages;
   onCommandError?: ClientOptions['onCommandError'];
-  onListenerError?: ClientOptions['onListenerError'];
+  onEventError?: ClientOptions['onEventError'];
 }
 
 function resolveOptions(options: ClientOptions): ResolvedClientOptions {
   const dirs = new Set<string>();
   if (options.commandsDir) dirs.add(options.commandsDir);
+  if (options.eventsDir) dirs.add(options.eventsDir);
   if (options.listenersDir) dirs.add(options.listenersDir);
   for (const dir of options.loadDirs ?? []) dirs.add(dir);
 
@@ -65,7 +66,7 @@ function resolveOptions(options: ClientOptions): ResolvedClientOptions {
     cacheBust: options.cacheBust ?? true,
     messages: { ...DEFAULT_MESSAGES, ...options.messages },
     ...(options.onCommandError ? { onCommandError: options.onCommandError } : {}),
-    ...(options.onListenerError ? { onListenerError: options.onListenerError } : {}),
+    ...((options.onEventError ?? options.onListenerError) ? { onEventError: options.onEventError ?? options.onListenerError } : {}),
   };
 }
 
@@ -87,14 +88,18 @@ async function resolvePrefix(
 }
 
 /**
- * Fluxer client with commands, listeners, middleware and loading on top.
+ * Fluxer client with commands, events, middleware and loading on top.
  *
  * This class extends `@fluxerjs/core`'s `Client`, so the whole Fluxer API is
  * still available (`this.guilds`, `this.channels`, `this.rest`, ...).
  */
 export class Client extends FluxerClient {
   readonly commands = new CommandStore();
-  readonly listenerStore = new ListenerStore();
+  readonly eventStore = new EventStore();
+  /** @deprecated Use `eventStore`. */
+  get listenerStore(): EventStore {
+    return this.eventStore;
+  }
   readonly cooldowns = new CooldownStore();
   readonly config: ResolvedClientOptions;
   readonly voice: VoiceManager;
@@ -115,19 +120,19 @@ export class Client extends FluxerClient {
     this.on(Events.MessageCreate, this.onMessage);
   }
 
-  /** Register commands and/or listeners. */
-  register(...items: Array<Command | Listener>): this {
+  /** Register commands and/or events. */
+  register(...items: Array<Command | Event>): this {
     const commands: Command[] = [];
-    const listeners: Listener[] = [];
+    const events: Event[] = [];
 
     for (const item of items) {
-      if (isListener(item)) listeners.push(item);
+      if (isEvent(item)) events.push(item);
       else if (isCommand(item)) commands.push(item);
-      else throw new TypeError('register() expects a command or a listener');
+      else throw new TypeError('register() expects a command or an event');
     }
 
     this.registerCommand(...commands);
-    this.registerListener(...listeners);
+    this.registerEvent(...events);
     return this;
   }
 
@@ -136,15 +141,20 @@ export class Client extends FluxerClient {
     return this;
   }
 
-  registerListener(...listeners: Listener[]): this {
-    this.listenerStore.addMany(listeners);
-    for (const listener of listeners) this.listenerStore.attachOne(this, listener);
+  registerEvent(...events: Event[]): this {
+    this.eventStore.addMany(events);
+    for (const event of events) this.eventStore.attachOne(this, event);
     return this;
   }
 
-  /** Load commands and listeners from the configured directories. */
+  /** @deprecated Use `registerEvent`. */
+  registerListener(...events: Event[]): this {
+    return this.registerEvent(...events);
+  }
+
+  /** Load commands and events from the configured directories. */
   async load(): Promise<LoadedModules> {
-    const result: LoadedModules = { commands: [], listeners: [], files: [] };
+    const result: LoadedModules = { commands: [], events: [], files: [] };
 
     for (const directory of this.config.loadDirs) {
       const absolute = resolve(directory);
@@ -157,21 +167,21 @@ export class Client extends FluxerClient {
       });
 
       this.commands.addMany(loaded.commands);
-      this.registerListener(...loaded.listeners);
+      this.registerEvent(...loaded.events);
       this.loadedDirs.add(absolute);
 
       result.commands.push(...loaded.commands);
-      result.listeners.push(...loaded.listeners);
+      result.events.push(...loaded.events);
       result.files.push(...loaded.files);
     }
 
     return result;
   }
 
-  /** Drop loaded commands/listeners and scan the configured directories again. */
+  /** Drop loaded commands/events and scan the configured directories again. */
   async reload(): Promise<LoadedModules> {
-    this.listenerStore.detach(this);
-    this.listenerStore.clear();
+    this.eventStore.detach(this);
+    this.eventStore.clear();
     this.commands.clear();
     this.cooldowns.clear();
     this.loadedDirs.clear();
@@ -179,7 +189,7 @@ export class Client extends FluxerClient {
   }
 
   /**
-   * Load modules, attach listeners and log in.
+   * Load modules, attach events and log in.
    *
    * @param token Token to use. Defaults to `FLUXER_BOT_TOKEN`.
    */
@@ -188,7 +198,7 @@ export class Client extends FluxerClient {
     options?: { signal?: AbortSignal },
   ): Promise<this> {
     await this.load();
-    this.listenerStore.attach(this);
+    this.eventStore.attach(this);
 
     const resolvedToken = (token ?? process.env.FLUXER_BOT_TOKEN)?.trim();
     if (!resolvedToken) {
@@ -202,9 +212,9 @@ export class Client extends FluxerClient {
     return this;
   }
 
-  /** Detach listeners, leave voice, and disconnect from Fluxer. */
+  /** Detach events, leave voice, and disconnect from Fluxer. */
   async stop(): Promise<void> {
-    this.listenerStore.detach(this);
+    this.eventStore.detach(this);
     this.cooldowns.clear();
     this.started = false;
     await this.voice.leaveAll();
@@ -221,21 +231,30 @@ export class Client extends FluxerClient {
     return this.config.owners.includes(userId);
   }
 
-  /** Called by the listener store when a listener throws. */
-  async handleListenerError(
+  /** Called by the event store when an event throws. */
+  async handleEventError(
     error: unknown,
-    listener: Listener,
+    event: Event,
     args: readonly unknown[],
   ): Promise<void> {
-    if (this.config.onListenerError) {
-      await this.config.onListenerError(error, listener.event, args);
+    if (this.config.onEventError) {
+      await this.config.onEventError(error, event.event, args);
       return;
     }
 
-    this.logger.error('Listener failed', {
-      event: listener.event,
+    this.logger.error('Event failed', {
+      event: event.event,
       error: serializeError(error),
     });
+  }
+
+  /** @deprecated Use `handleEventError`. */
+  async handleListenerError(
+    error: unknown,
+    event: Event,
+    args: readonly unknown[],
+  ): Promise<void> {
+    return this.handleEventError(error, event, args);
   }
 
   private async handleMessage(message: Message): Promise<void> {

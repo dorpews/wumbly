@@ -1,6 +1,6 @@
-import { createListener } from '../../../src/index';
+import { createEvent } from '../../../src/index';
 
-export default createListener({
+export default createEvent({
   event: 'ready',
   once: true,
   run: (client) => {

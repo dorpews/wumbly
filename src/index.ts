@@ -19,10 +19,15 @@ export {
 export {
   createEvent,
   createListener,
+  EVENT_BRAND,
+  Event,
+  EventStore,
+  isEvent,
   isListener,
   LISTENER_BRAND,
   Listener,
   ListenerStore,
+  type EventOptions,
   type ListenerOptions,
 } from './events';
 export {

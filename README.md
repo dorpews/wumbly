@@ -1,10 +1,10 @@
 # wumbly
 
-A client and framework for Fluxer bots. It adds prefix commands, listeners, middleware, cooldowns and directory loading on top of the Fluxer client.
+A client and framework for Fluxer bots. It adds prefix commands, events, middleware, cooldowns and directory loading on top of the Fluxer client.
 
 The source is TypeScript. The build emits ESM, CJS and declaration files. Bun runs the TS directly; Node uses the build.
 
-Current state: message/prefix commands, listeners and provider-based voice. Slash/application commands are not included yet.
+Current state: message/prefix commands, events and provider-based voice. Slash/application commands are not included yet.
 
 ## Structure
 
@@ -12,7 +12,7 @@ Current state: message/prefix commands, listeners and provider-based voice. Slas
 src/
   client.ts              Client
   commands/              definitions, context, store, cooldown
-  events/                Listener, ListenerStore
+  events/                Event, EventStore
   loaders/               directory scanning + dynamic import
   runtime/environment.ts Bun/Node detection
   util/tokenize.ts       argument parser with quotes
@@ -59,7 +59,7 @@ const client = new Client({
   prefix: ['!', 'w!'],
   owners: ['YOUR_ID'],
   commandsDir: './commands',
-  listenersDir: './events',
+  eventsDir: './events',
 });
 
 client.on('error', (error) => {
@@ -83,12 +83,12 @@ export default createCommand({
 });
 ```
 
-A listener:
+An event:
 
 ```ts
-import { createListener } from 'wumbly';
+import { createEvent } from 'wumbly';
 
-export default createListener({
+export default createEvent({
   event: 'ready',
   once: true,
   run: (client) => {
@@ -97,7 +97,7 @@ export default createListener({
 });
 ```
 
-The loader accepts default exports, named exports and arrays. A single file can export more than one command or listener.
+The loader accepts default exports, named exports and arrays. A single file can export more than one command or event.
 
 ## Command context
 
@@ -158,7 +158,7 @@ Cooldown scopes: `user`, `guild`, `channel`, `global`.
 | `allowDMs` | `true` | Allow commands in DMs |
 | `middlewares` | `[]` | Global middleware, in order |
 | `commandsDir` | — | Command directory |
-| `listenersDir` | — | Listener directory |
+| `eventsDir` | — | Event directory |
 | `loadDirs` | `[]` | Extra directories scanned for both |
 | `extensions` | JS on Node, JS+TS on Bun | Loader extensions |
 | `ignore` | `[]` | File/directory names skipped by the loader |
@@ -166,14 +166,14 @@ Cooldown scopes: `user`, `guild`, `channel`, `global`.
 | `voice` | — | Voice provider |
 | `messages` | English | Error, cooldown and DM strings |
 | `onCommandError` | log + reply | Command error handler |
-| `onListenerError` | log | Listener error handler |
+| `onEventError` | log | Event error handler |
 
 You can also register manually:
 
 ```ts
 client.registerCommand(command);
-client.registerListener(listener);
-client.register(command, listener);
+client.registerEvent(event);
+client.register(command, event);
 ```
 
 `client.commands.list()`, `client.commands.get('name')`, `client.reload()` and `client.stop()` are available on the client.

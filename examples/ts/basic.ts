@@ -4,7 +4,7 @@ const client = new Client({
   prefix: ['!', 'w!'],
   owners: process.env.OWNER_ID ? [process.env.OWNER_ID] : [],
   commandsDir: './examples/ts/commands',
-  listenersDir: './examples/ts/events',
+  eventsDir: './examples/ts/events',
 });
 
 client.on('error', (error) => {

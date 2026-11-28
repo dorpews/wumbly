@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { isCommand } from '../commands/command';
 import type { Command } from '../commands/command';
-import { isListener, type Listener } from '../events/listener';
+import { isEvent, type Event } from '../events/event';
 import { collectFiles, type WalkOptions } from './files';
 
 export interface LoadOptions extends WalkOptions {
@@ -11,7 +11,7 @@ export interface LoadOptions extends WalkOptions {
 
 export interface LoadedModules {
   commands: Command[];
-  listeners: Listener[];
+  events: Event[];
   files: string[];
 }
 
@@ -40,7 +40,7 @@ function flatten(value: unknown, output: unknown[], seen: Set<unknown>): void {
 
 function extractExports(module: Record<string, unknown>): {
   commands: Command[];
-  listeners: Listener[];
+  events: Event[];
 } {
   const values: unknown[] = [];
   const seen = new Set<unknown>();
@@ -50,20 +50,20 @@ function extractExports(module: Record<string, unknown>): {
   }
 
   const commands: Command[] = [];
-  const listeners: Listener[] = [];
+  const events: Event[] = [];
 
   for (const value of values) {
     if (isCommand(value)) commands.push(value);
-    else if (isListener(value)) listeners.push(value);
+    else if (isEvent(value)) events.push(value);
   }
 
-  return { commands, listeners };
+  return { commands, events };
 }
 
 async function importFile(
   file: string,
   options: LoadOptions,
-): Promise<{ commands: Command[]; listeners: Listener[] }> {
+): Promise<{ commands: Command[]; events: Event[] }> {
   const url = pathToFileURL(file);
   if (options.cacheBust !== false) {
     url.searchParams.set('wumbly', `${Date.now()}-${++importCounter}`);
@@ -79,28 +79,28 @@ async function importFile(
   return extractExports(module);
 }
 
-/** Import a single file and pull commands/listeners out of its exports. */
+/** Import a single file and pull commands/events out of its exports. */
 export async function loadFile(
   file: string,
   options: LoadOptions = {},
-): Promise<{ commands: Command[]; listeners: Listener[] }> {
+): Promise<{ commands: Command[]; events: Event[] }> {
   return importFile(file, options);
 }
 
-/** Scan a directory recursively and import every command/listener it exports. */
+/** Scan a directory recursively and import every command/event it exports. */
 export async function loadDirectory(
   directory: string,
   options: LoadOptions = {},
 ): Promise<LoadedModules> {
   const files = await collectFiles(directory, options);
   const commands: Command[] = [];
-  const listeners: Listener[] = [];
+  const events: Event[] = [];
 
   for (const file of files) {
     const loaded = await importFile(file, options);
     commands.push(...loaded.commands);
-    listeners.push(...loaded.listeners);
+    events.push(...loaded.events);
   }
 
-  return { commands, listeners, files };
+  return { commands, events, files };
 }

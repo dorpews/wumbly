@@ -53,10 +53,12 @@ export interface ClientOptions {
   /** Directory containing commands. Loaded by `load()`. */
   commandsDir?: string;
 
-  /** Directory containing event listeners. Loaded by `load()`. */
+  /** Directory containing events. Loaded by `load()`. */
+  eventsDir?: string;
+  /** @deprecated Use `eventsDir`. */
   listenersDir?: string;
 
-  /** Extra directories to scan for both commands and listeners. */
+  /** Extra directories to scan for both commands and events. */
   loadDirs?: readonly string[];
 
   /** File extensions the loader accepts. Defaults to JS on Node and JS+TS on Bun. */
@@ -77,7 +79,13 @@ export interface ClientOptions {
   /** Called when a command throws. Default: log and reply with `messages.error`. */
   onCommandError?: (error: unknown, ctx: CommandContext) => Awaitable<unknown>;
 
-  /** Called when a listener throws. Default: log the event and error. */
+  /** Called when an event throws. Default: log the event and error. */
+  onEventError?: (
+    error: unknown,
+    event: ClientEventName,
+    args: readonly unknown[],
+  ) => Awaitable<unknown>;
+  /** @deprecated Use `onEventError`. */
   onListenerError?: (
     error: unknown,
     event: ClientEventName,
