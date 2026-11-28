@@ -1,0 +1,220 @@
+# wumbly
+
+A client and framework for Fluxer bots. It adds prefix commands, listeners, guards, cooldowns and directory loading on top of the Fluxer client.
+
+The source is TypeScript. The build emits ESM, CJS and declaration files. Bun runs the TS directly; Node uses the build.
+
+Current state: message/prefix commands, listeners and provider-based voice. Slash/application commands are not included yet.
+
+## Structure
+
+```
+src/
+  client.ts              Client
+  commands/              definitions, context, store, cooldown
+  events/                Listener, ListenerStore
+  loaders/               directory scanning + dynamic import
+  runtime/environment.ts Bun/Node detection
+  util/tokenize.ts       argument parser with quotes
+  voice/                 provider interface, no native dependencies
+test/                    tests with node:test
+examples/
+  ts/                    TypeScript example
+  js/                    JavaScript example
+```
+
+## Install
+
+```bash
+npm install wumbly
+```
+
+To work on this repository:
+
+```bash
+npm install
+npm run typecheck
+npm run build
+```
+
+Bun:
+
+```bash
+FLUXER_BOT_TOKEN=... bun run examples/ts/basic.ts
+```
+
+Node:
+
+```bash
+npm run build
+FLUXER_BOT_TOKEN=... node examples/js/basic.js
+```
+
+## Usage
+
+```ts
+import { Client } from 'wumbly';
+
+const client = new Client({
+  prefix: ['!', 'w!'],
+  owners: ['YOUR_ID'],
+  commandsDir: './commands',
+  listenersDir: './events',
+});
+
+client.on('error', (error) => {
+  client.logger.error('Client error', { error: String(error) });
+});
+
+await client.start();
+```
+
+A command:
+
+```ts
+import { createCommand } from 'wumbly';
+
+export default createCommand({
+  name: 'ping',
+  description: 'Replies with Pong.',
+  run: async (ctx) => {
+    await ctx.reply('Pong!');
+  },
+});
+```
+
+A listener:
+
+```ts
+import { createListener } from 'wumbly';
+
+export default createListener({
+  event: 'ready',
+  once: true,
+  run: (client) => {
+    client.logger.info(`Online as ${client.user?.username}`);
+  },
+});
+```
+
+The loader accepts default exports, named exports and arrays. A single file can export more than one command or listener.
+
+## Command context
+
+`ctx` contains:
+
+- `client`, `message`, `command`, `author`
+- `args` (tokens) and `rest` (tokens joined by a space)
+- `input` (text after the prefix, including the command name)
+- `channel`, `guild`, `member`
+- `reply(options)` and `send(options)`
+
+The parser respects single quotes, double quotes and backslashes:
+
+```
+!echo "text with spaces"    -> args: ['text with spaces']
+```
+
+## Guards and cooldowns
+
+A guard can return `false` to stop silently, or a string to stop and reply with it.
+
+```ts
+import { createCommand } from 'wumbly';
+
+export default createCommand({
+  name: 'ban',
+  guildOnly: true,
+  cooldown: { limit: 2, window: 60_000, scope: 'user' },
+  guards: [
+    async (ctx) => {
+      if (!ctx.member) return 'This command only works in a server.';
+      return true;
+    },
+  ],
+  run: async (ctx) => {
+    await ctx.reply('ok');
+  },
+});
+```
+
+Cooldown scopes: `user`, `guild`, `channel`, `global`.
+
+## Client options
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `client` | `{}` | Options forwarded to the underlying client |
+| `prefix` | `'!'` | String, list or function that resolves the prefix |
+| `owners` | `[]` | IDs allowed to use `ownerOnly` commands |
+| `allowBots` | `false` | Allow commands from other bots |
+| `allowDMs` | `true` | Allow commands in DMs |
+| `guards` | `[]` | Global guards |
+| `commandsDir` | — | Command directory |
+| `listenersDir` | — | Listener directory |
+| `loadDirs` | `[]` | Extra directories scanned for both |
+| `extensions` | JS on Node, JS+TS on Bun | Loader extensions |
+| `ignore` | `[]` | File/directory names skipped by the loader |
+| `cacheBust` | `true` | Add a unique query string to imports |
+| `voice` | — | Voice provider |
+| `messages` | English | Error, cooldown and DM strings |
+| `onCommandError` | log + reply | Command error handler |
+| `onListenerError` | log | Listener error handler |
+
+You can also register manually:
+
+```ts
+client.registerCommand(command);
+client.registerListener(listener);
+client.register(command, listener);
+```
+
+`client.commands.list()`, `client.commands.get('name')`, `client.reload()` and `client.stop()` are available on the client.
+
+## Voice
+
+Voice is optional and never bundled. Native voice stacks ship platform-specific binaries, which are a problem on Termux/Android, especially on 32-bit builds. Wumbly has no native dependencies.
+
+Voice sits behind an interface:
+
+```ts
+import type { VoiceProvider, VoiceSession } from 'wumbly';
+
+const provider: VoiceProvider = {
+  name: 'my-provider',
+  async join(client, channel): Promise<VoiceSession> {
+    // open the transport, store the session_id, etc.
+    return {
+      provider: 'my-provider',
+      channel,
+      async leave() {
+        // close the transport
+      },
+    };
+  },
+};
+
+const client = new Client({ voice: provider });
+```
+
+Without a provider, `client.voice.join(channel)` throws `VoiceUnavailableError`.
+
+A provider can use a UDP path or a pure-JS WebRTC transport. The interface accepts either.
+
+## Runtime
+
+- Node 22.13 or newer.
+- Bun runs `.ts` files without a build.
+- On Node, use the build (`dist/`) or a TS loader.
+
+## Scripts
+
+```bash
+npm run build      # ESM + CJS + .d.ts
+npm run typecheck  # tsc --noEmit
+npm test           # build + node:test
+npm run dev        # Bun example
+npm run dev:node   # build + Node example
+```
+
+MIT license. Not affiliated with Fluxer or any other bot framework.

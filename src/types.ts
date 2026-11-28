@@ -1,0 +1,85 @@
+import type {
+  ClientEventName,
+  ClientOptions as FluxerClientOptions,
+  Message,
+} from '@fluxerjs/core';
+import type { CommandContext, Guard } from './commands/types';
+import type { VoiceProvider } from './voice/types';
+
+/** A value that may or may not be a promise. */
+export type Awaitable<T> = T | Promise<T>;
+
+/**
+ * Prefix for text commands.
+ *
+ * A function receives the message and can return a prefix, `null` to ignore it,
+ * or a promise for either. Returning a string does not mean the message matched:
+ * the client still checks `message.content.startsWith(prefix)`.
+ */
+export type PrefixOption =
+  | string
+  | readonly string[]
+  | ((message: Message) => Awaitable<string | null | false | undefined>);
+
+/** User-facing strings used by the framework. Override any of them. */
+export interface ClientMessages {
+  guildOnly: string;
+  ownerOnly: string;
+  cooldown: (retryAfterMs: number) => string;
+  error: string;
+}
+
+/** Options accepted by {@link Client}. */
+export interface ClientOptions {
+  /** Options forwarded to the underlying Fluxer client. */
+  client?: FluxerClientOptions;
+
+  /** Prefix (or prefixes) used for text commands. Default: `!`. */
+  prefix?: PrefixOption;
+
+  /** User IDs allowed to run commands marked `ownerOnly`. */
+  owners?: readonly string[];
+
+  /** Whether messages from other bots are allowed to trigger commands. Default: `false`. */
+  allowBots?: boolean;
+
+  /** Whether commands can run in DMs. Default: `true`. */
+  allowDMs?: boolean;
+
+  /** Guards that run before every command. */
+  guards?: readonly Guard[];
+
+  /** Directory containing commands. Loaded by `load()`. */
+  commandsDir?: string;
+
+  /** Directory containing event listeners. Loaded by `load()`. */
+  listenersDir?: string;
+
+  /** Extra directories to scan for both commands and listeners. */
+  loadDirs?: readonly string[];
+
+  /** File extensions the loader accepts. Defaults to JS on Node and JS+TS on Bun. */
+  extensions?: readonly string[];
+
+  /** File or directory names skipped by the loader. */
+  ignore?: readonly string[];
+
+  /** Add a cache-busting query to imported files. Default: `true`. */
+  cacheBust?: boolean;
+
+  /** Custom voice provider. No native voice package is bundled. */
+  voice?: VoiceProvider;
+
+  /** Overrides for built-in messages. */
+  messages?: Partial<ClientMessages>;
+
+  /** Called when a command throws. Default: log and reply with `messages.error`. */
+  onCommandError?: (error: unknown, ctx: CommandContext) => Awaitable<unknown>;
+
+  /** Called when a listener throws. Default: log the event and error. */
+  onListenerError?: (
+    error: unknown,
+    event: ClientEventName,
+    args: readonly unknown[],
+  ) => Awaitable<unknown>;
+}
