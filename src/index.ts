@@ -17,6 +17,7 @@ export {
   type ReplyInput,
 } from './commands';
 export {
+  createEvent,
   createListener,
   isListener,
   LISTENER_BRAND,

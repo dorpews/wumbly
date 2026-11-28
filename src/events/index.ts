@@ -1,5 +1,6 @@
 export {
   LISTENER_BRAND,
+  createEvent,
   createListener,
   isListener,
   Listener,

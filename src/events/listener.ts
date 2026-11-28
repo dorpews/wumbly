@@ -53,3 +53,10 @@ export function createListener<K extends ClientEventName>(
 ): Listener<K> {
   return new Listener(input);
 }
+
+/** Alias for {@link createListener}. */
+export function createEvent<K extends ClientEventName>(
+  input: ListenerOptions<K>,
+): Listener<K> {
+  return new Listener(input);
+}
