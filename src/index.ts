@@ -5,13 +5,15 @@ export {
   CooldownStore,
   createCommand,
   createCommandContext,
+  createMiddleware,
   isCommand,
+  Middleware,
   type CommandContext,
   type CommandOptions,
   type CooldownOptions,
   type CooldownScope,
-  type Guard,
-  type GuardResult,
+  type MiddlewareNext,
+  type MiddlewareOptions,
   type ReplyInput,
 } from './commands';
 export {

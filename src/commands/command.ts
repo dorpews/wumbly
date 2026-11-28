@@ -5,9 +5,9 @@ import {
   type CommandContext,
   type CommandOptions,
   type CooldownOptions,
-  type Guard,
   type ReplyInput,
 } from './types';
+import type { Middleware } from './middleware';
 
 function normalizeCooldown(
   cooldown: CommandOptions['cooldown'],
@@ -52,7 +52,7 @@ export class Command {
   readonly guildOnly: boolean;
   readonly ownerOnly: boolean;
   readonly cooldown: CooldownOptions | null;
-  readonly guards: readonly Guard[];
+  readonly middlewares: readonly Middleware[];
   readonly run: (ctx: CommandContext) => unknown | Promise<unknown>;
 
   constructor(options: CommandOptions) {
@@ -67,7 +67,7 @@ export class Command {
     this.guildOnly = options.guildOnly ?? false;
     this.ownerOnly = options.ownerOnly ?? false;
     this.cooldown = normalizeCooldown(options.cooldown);
-    this.guards = Object.freeze([...(options.guards ?? [])]);
+    this.middlewares = Object.freeze([...(options.middlewares ?? [])]);
     this.run = options.run;
     Object.freeze(this);
   }

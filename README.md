@@ -1,6 +1,6 @@
 # wumbly
 
-A client and framework for Fluxer bots. It adds prefix commands, listeners, guards, cooldowns and directory loading on top of the Fluxer client.
+A client and framework for Fluxer bots. It adds prefix commands, listeners, middleware, cooldowns and directory loading on top of the Fluxer client.
 
 The source is TypeScript. The build emits ESM, CJS and declaration files. Bun runs the TS directly; Node uses the build.
 
@@ -115,28 +115,35 @@ The parser respects single quotes, double quotes and backslashes:
 !echo "text with spaces"    -> args: ['text with spaces']
 ```
 
-## Guards and cooldowns
+## Middleware and cooldowns
 
-A guard can return `false` to stop silently, or a string to stop and reply with it.
+Middleware runs before the command. Call `next()` to continue; skip it to stop. Code after `await next()` runs after the command, so a middleware can also measure or clean up around it.
 
 ```ts
-import { createCommand } from 'wumbly';
+import { createCommand, createMiddleware } from 'wumbly';
 
 export default createCommand({
   name: 'ban',
-  guildOnly: true,
   cooldown: { limit: 2, window: 60_000, scope: 'user' },
-  guards: [
-    async (ctx) => {
-      if (!ctx.member) return 'This command only works in a server.';
-      return true;
-    },
+  middlewares: [
+    createMiddleware({
+      name: 'guild-only',
+      run: async (ctx, next) => {
+        if (!ctx.member) {
+          await ctx.reply('This command only works in a server.');
+          return;
+        }
+        await next();
+      },
+    }),
   ],
   run: async (ctx) => {
     await ctx.reply('ok');
   },
 });
 ```
+
+Global middleware goes in the `middlewares` client option. Global middleware runs first, then the command's own, then the command.
 
 Cooldown scopes: `user`, `guild`, `channel`, `global`.
 
@@ -149,7 +156,7 @@ Cooldown scopes: `user`, `guild`, `channel`, `global`.
 | `owners` | `[]` | IDs allowed to use `ownerOnly` commands |
 | `allowBots` | `false` | Allow commands from other bots |
 | `allowDMs` | `true` | Allow commands in DMs |
-| `guards` | `[]` | Global guards |
+| `middlewares` | `[]` | Global middleware, in order |
 | `commandsDir` | — | Command directory |
 | `listenersDir` | — | Listener directory |
 | `loadDirs` | `[]` | Extra directories scanned for both |

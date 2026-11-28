@@ -3,7 +3,8 @@ import type {
   ClientOptions as FluxerClientOptions,
   Message,
 } from '@fluxerjs/core';
-import type { CommandContext, Guard } from './commands/types';
+import type { CommandContext } from './commands/types';
+import type { Middleware } from './commands/middleware';
 import type { VoiceProvider } from './voice/types';
 
 /** A value that may or may not be a promise. */
@@ -46,8 +47,8 @@ export interface ClientOptions {
   /** Whether commands can run in DMs. Default: `true`. */
   allowDMs?: boolean;
 
-  /** Guards that run before every command. */
-  guards?: readonly Guard[];
+  /** Middlewares that run before every command, in order. */
+  middlewares?: readonly Middleware[];
 
   /** Directory containing commands. Loaded by `load()`. */
   commandsDir?: string;

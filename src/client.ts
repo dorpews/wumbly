@@ -9,7 +9,8 @@ import { createCommandContext, isCommand } from './commands/command';
 import { CooldownStore } from './commands/cooldown';
 import { CommandStore } from './commands/store';
 import type { Command } from './commands/command';
-import type { CommandContext, Guard } from './commands/types';
+import type { Middleware } from './commands/middleware';
+import type { CommandContext } from './commands/types';
 import { isListener, type Listener } from './events/listener';
 import { ListenerStore } from './events/store';
 import { loadDirectory } from './loaders/load';
@@ -36,7 +37,7 @@ export interface ResolvedClientOptions {
   owners: readonly string[];
   allowBots: boolean;
   allowDMs: boolean;
-  guards: readonly Guard[];
+  middlewares: readonly Middleware[];
   loadDirs: readonly string[];
   extensions?: readonly string[];
   ignore: readonly string[];
@@ -57,7 +58,7 @@ function resolveOptions(options: ClientOptions): ResolvedClientOptions {
     owners: Object.freeze([...(options.owners ?? [])]),
     allowBots: options.allowBots ?? false,
     allowDMs: options.allowDMs ?? true,
-    guards: Object.freeze([...(options.guards ?? [])]),
+    middlewares: Object.freeze([...(options.middlewares ?? [])]),
     loadDirs: Object.freeze([...dirs]),
     ...(options.extensions ? { extensions: Object.freeze([...options.extensions]) } : {}),
     ignore: Object.freeze([...(options.ignore ?? [])]),
@@ -86,7 +87,7 @@ async function resolvePrefix(
 }
 
 /**
- * Fluxer client with commands, listeners, guards and loading on top.
+ * Fluxer client with commands, listeners, middleware and loading on top.
  *
  * This class extends `@fluxerjs/core`'s `Client`, so the whole Fluxer API is
  * still available (`this.guilds`, `this.channels`, `this.rest`, ...).
@@ -268,33 +269,39 @@ export class Client extends FluxerClient {
 
     const ctx = createCommandContext(this, message, command, args, input);
 
-    for (const guard of [...this.config.guards, ...command.guards]) {
-      let outcome;
-      try {
-        outcome = await guard(ctx);
-      } catch (error) {
-        await this.handleCommandError(error, ctx);
+    await this.runMiddlewares(ctx);
+  }
+
+  private async runMiddlewares(ctx: CommandContext): Promise<void> {
+    const stack = [...this.config.middlewares, ...ctx.command.middlewares];
+    let position = -1;
+
+    const dispatch = async (index: number): Promise<void> => {
+      if (index <= position) {
+        throw new Error('next() called more than once in a middleware');
+      }
+      position = index;
+
+      const middleware = stack[index];
+      if (middleware) {
+        await middleware.run(ctx, () => dispatch(index + 1));
         return;
       }
 
-      if (outcome === false) return;
-      if (typeof outcome === 'string') {
-        await this.replySafely(message, outcome);
+      const cooldown = this.cooldowns.consume(ctx.command, ctx);
+      if (!cooldown.ok) {
+        await this.replySafely(
+          ctx.message,
+          this.config.messages.cooldown(cooldown.retryAfter),
+        );
         return;
       }
-    }
 
-    const cooldown = this.cooldowns.consume(command, ctx);
-    if (!cooldown.ok) {
-      await this.replySafely(
-        message,
-        this.config.messages.cooldown(cooldown.retryAfter),
-      );
-      return;
-    }
+      await ctx.command.run(ctx);
+    };
 
     try {
-      await command.run(ctx);
+      await dispatch(0);
     } catch (error) {
       await this.handleCommandError(error, ctx);
     }

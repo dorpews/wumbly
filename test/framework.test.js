@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Client, createCommand, tokenize } from 'wumbly';
+import { Client, createCommand, createMiddleware, tokenize } from 'wumbly';
 
 function fakeMessage(content, overrides = {}) {
   return {
@@ -48,7 +48,7 @@ test('routes a command and exposes args/rest', async () => {
   await client.stop();
 });
 
-test('guards stop a command and can reply', async () => {
+test('middleware stops a command and can reply', async () => {
   const client = new Client({ prefix: '!' });
   const replies = [];
   let ran = false;
@@ -56,7 +56,13 @@ test('guards stop a command and can reply', async () => {
   client.register(
     createCommand({
       name: 'secret',
-      guards: [() => 'not allowed'],
+      middlewares: [
+        createMiddleware({
+          run: async (ctx) => {
+            await ctx.reply('not allowed');
+          },
+        }),
+      ],
       run: () => {
         ran = true;
       },
@@ -71,6 +77,51 @@ test('guards stop a command and can reply', async () => {
 
   assert.equal(ran, false);
   assert.deepEqual(replies, ['not allowed']);
+  await client.stop();
+});
+
+test('middleware runs in order and wraps the command', async () => {
+  const client = new Client({
+    prefix: '!',
+    middlewares: [
+      createMiddleware({
+        run: async (_ctx, next) => {
+          order.push('global:before');
+          await next();
+          order.push('global:after');
+        },
+      }),
+    ],
+  });
+  const order = [];
+
+  client.register(
+    createCommand({
+      name: 'flow',
+      middlewares: [
+        createMiddleware({
+          run: async (_ctx, next) => {
+            order.push('command:before');
+            await next();
+            order.push('command:after');
+          },
+        }),
+      ],
+      run: () => {
+        order.push('run');
+      },
+    }),
+  );
+
+  await client.handleMessage(fakeMessage('!flow'));
+
+  assert.deepEqual(order, [
+    'global:before',
+    'command:before',
+    'run',
+    'command:after',
+    'global:after',
+  ]);
   await client.stop();
 });
 

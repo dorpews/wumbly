@@ -11,6 +11,7 @@ import type {
 import type { Client } from '../client';
 import type { Awaitable } from '../types';
 import type { Command } from './command';
+import type { Middleware } from './middleware';
 
 /** Runtime brand used by the loader to recognise commands. */
 export const COMMAND_BRAND: unique symbol = Symbol.for('wumbly.command');
@@ -27,12 +28,6 @@ export interface CooldownOptions {
   /** Bucket scope. Default: `user`. */
   scope?: CooldownScope;
 }
-
-/** Return `false` to stop silently, or a string to stop and reply with it. */
-export type GuardResult = boolean | string | void;
-
-/** A check that runs before a command. */
-export type Guard = (ctx: CommandContext) => Awaitable<GuardResult>;
 
 /** Options accepted by {@link CommandContext.reply}. */
 export type ReplyInput = string | (MessageSendOptions & ReplyOptions);
@@ -67,6 +62,6 @@ export interface CommandOptions {
   ownerOnly?: boolean;
   /** Number means "one use every N milliseconds". */
   cooldown?: CooldownOptions | number;
-  guards?: readonly Guard[];
+  middlewares?: readonly Middleware[];
   run: (ctx: CommandContext) => Awaitable<unknown>;
 }
