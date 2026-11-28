@@ -53,14 +53,12 @@
   "engines": {
     "node": ">=22.13.0"
   },
-  "peerDependencies": {
-    "@fluxerjs/core": ">=3.4.0"
-  },
+  "peerDependencies": {},
   "devDependencies": {
-    "@fluxerjs/core": "^3.4.0",
     "@types/node": "^22.10.0",
     "tsup": "^8.3.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "@types/ws": "^8.5.0"
   },
   "keywords": [
     "fluxer",
@@ -69,5 +67,8 @@
     "commands",
     "bun",
     "node"
-  ]
+  ],
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }

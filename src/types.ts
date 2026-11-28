@@ -1,11 +1,8 @@
-import type {
-  ClientEventName,
-  ClientOptions as FluxerClientOptions,
-  Message,
-} from '@fluxerjs/core';
+import type { ClientEventName, Message } from './platform/types';
 import type { CommandContext } from './commands/types';
 import type { Middleware } from './commands/middleware';
 import type { VoiceProvider } from './voice/types';
+import type { PlatformClientOptions } from './platform/client';
 
 /** A value that may or may not be a promise. */
 export type Awaitable<T> = T | Promise<T>;
@@ -32,8 +29,8 @@ export interface ClientMessages {
 
 /** Options accepted by {@link Client}. */
 export interface ClientOptions {
-  /** Options forwarded to the underlying Fluxer client. */
-  client?: FluxerClientOptions;
+  /** Options forwarded to the underlying platform client. */
+  client?: PlatformClientOptions;
 
   /** Prefix (or prefixes) used for text commands. Default: `!`. */
   prefix?: PrefixOption;

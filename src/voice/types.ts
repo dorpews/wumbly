@@ -1,4 +1,4 @@
-import type { VoiceChannel } from '@fluxerjs/core';
+import type { Channel } from '../platform/types';
 import type { Client } from '../client';
 
 /** Anything a provider can play. Providers may support only a subset. */
@@ -14,7 +14,7 @@ export interface VoicePlayOptions {
 /** One active voice connection. */
 export interface VoiceSession {
   readonly provider: string;
-  readonly channel: VoiceChannel;
+  readonly channel: Channel;
   /** Leave the channel and release resources. */
   leave(): Promise<void>;
   /** Play a source. Optional: not every provider implements playback. */
@@ -25,12 +25,8 @@ export interface VoiceSession {
 
 /**
  * Voice is a plug-in boundary on purpose.
- *
- * Wumbly does not depend on `@fluxerjs/voice` (and therefore never imports
- * LiveKit's native bindings), so Termux/Android and other constrained
- * environments can supply a pure implementation or skip voice entirely.
  */
 export interface VoiceProvider {
   readonly name: string;
-  join(client: Client, channel: VoiceChannel): Promise<VoiceSession>;
+  join(client: Client, channel: Channel): Promise<VoiceSession>;
 }

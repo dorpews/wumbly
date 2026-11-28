@@ -41,9 +41,9 @@ export class EventStore {
     };
 
     if (event.once) {
-      client.once(event.event, handler as never);
+      client.once(event.event as never, handler as never);
     } else {
-      client.on(event.event, handler as never);
+      client.on(event.event as never, handler as never);
     }
 
     this.handlers.set(event, handler);
@@ -57,7 +57,7 @@ export class EventStore {
   /** Remove every attached handler from the client. */
   detach(client: Client): void {
     for (const [event, handler] of this.handlers) {
-      client.off(event.event, handler as never);
+      client.off(event.event as never, handler as never);
     }
     this.handlers.clear();
   }

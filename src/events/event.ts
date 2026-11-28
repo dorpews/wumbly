@@ -1,4 +1,4 @@
-import type { ClientEventName, ClientEvents } from '@fluxerjs/core';
+import type { ClientEventName, ClientEvents } from '../platform/types';
 import type { Client } from '../client';
 import type { Awaitable } from '../types';
 

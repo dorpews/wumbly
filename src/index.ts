@@ -48,6 +48,22 @@ export {
   type VoiceSource,
 } from './voice';
 export {
+  Events,
+  GatewayOpcodes,
+  PlatformClient,
+  RestClient,
+  Gateway,
+  type Channel,
+  type Guild,
+  type GuildMember,
+  type Message,
+  type User,
+  type ClientEventMap,
+  type ClientEventName,
+  type ClientEvents,
+  type PlatformClientOptions,
+} from './platform';
+export {
   type Awaitable,
   type ClientMessages,
   type ClientOptions,

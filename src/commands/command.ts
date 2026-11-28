@@ -1,4 +1,4 @@
-import type { Message, MessagePrepareInput, ReplyOptions } from '@fluxerjs/core';
+import type { Message } from '../platform/types';
 import type { Client } from '../client';
 import {
   COMMAND_BRAND,
@@ -103,20 +103,20 @@ export function createCommandContext(
       return frozenArgs.join(' ');
     },
     get channel() {
-      return message.channel;
+      return message.channel ?? null;
     },
     get guild() {
-      return message.guild;
+      return message.guild ?? null;
     },
     get member() {
-      return message.member;
+      return message.member ?? null;
     },
-    reply(options: ReplyInput, replyOptions?: ReplyOptions) {
-      return message.reply(options, replyOptions);
+    reply(options: ReplyInput) {
+      return message.reply(options);
     },
-    send(options: MessagePrepareInput) {
-      const channel = message.channel;
-      if (!channel) {
+    send(options: ReplyInput) {
+      const channel = message.channel as any;
+      if (!channel?.send) {
         return Promise.reject(new Error('The message has no text-based channel'));
       }
       return channel.send(options);

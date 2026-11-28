@@ -1,10 +1,6 @@
-import {
-  Client as FluxerClient,
-  Events,
-  serializeError,
-  type ClientOptions as FluxerClientOptions,
-  type Message,
-} from '@fluxerjs/core';
+import { PlatformClient } from './platform/client';
+import { Events } from './platform/events';
+import type { Message } from './platform/types';
 import { createCommandContext, isCommand } from './commands/command';
 import { CooldownStore } from './commands/cooldown';
 import { CommandStore } from './commands/store';
@@ -88,12 +84,9 @@ async function resolvePrefix(
 }
 
 /**
- * Fluxer client with commands, events, middleware and loading on top.
- *
- * This class extends `@fluxerjs/core`'s `Client`, so the whole Fluxer API is
- * still available (`this.guilds`, `this.channels`, `this.rest`, ...).
+ * Client with commands, events, middleware and loading on top.
  */
-export class Client extends FluxerClient {
+export class Client extends PlatformClient {
   readonly commands = new CommandStore();
   readonly eventStore = new EventStore();
   /** @deprecated Use `eventStore`. */
@@ -109,14 +102,14 @@ export class Client extends FluxerClient {
 
   private readonly onMessage = (message: Message): void => {
     void this.handleMessage(message).catch((error) => {
-      this.logger.error('Message handling failed', { error: serializeError(error) });
+      this.logger.error('Message handling failed', { error: String(error) });
     });
   };
 
   constructor(options: ClientOptions = {}) {
-    super(options.client);
+    super(options.client ?? {});
     this.config = resolveOptions(options);
-    this.voice = new VoiceManager(this, options.voice ?? null);
+    this.voice = new VoiceManager(this, options.voice ?? null).attach();
     this.on(Events.MessageCreate, this.onMessage);
   }
 
@@ -244,7 +237,7 @@ export class Client extends FluxerClient {
 
     this.logger.error('Event failed', {
       event: event.event,
-      error: serializeError(error),
+      error: String(error),
     });
   }
 
@@ -262,7 +255,7 @@ export class Client extends FluxerClient {
     if (!message.guildId && !this.config.allowDMs) return;
 
     const prefix = await resolvePrefix(this.config.prefix, message).catch((error) => {
-      this.logger.error('Prefix resolver failed', { error: serializeError(error) });
+      this.logger.error('Prefix resolver failed', { error: String(error) });
       return null;
     });
     if (!prefix || !message.content.startsWith(prefix)) return;
@@ -335,11 +328,7 @@ export class Client extends FluxerClient {
       return;
     }
 
-    this.logger.error('Command failed', {
-      command: ctx.command.name,
-      userId: ctx.author.id,
-      error: serializeError(error),
-    });
+    this.logger.error('Command failed', { command: ctx.command.name, userId: ctx.author.id, error: String(error) });
     await this.replySafely(ctx.message, this.config.messages.error);
   }
 
@@ -347,7 +336,7 @@ export class Client extends FluxerClient {
     try {
       await message.reply(content);
     } catch (error) {
-      this.logger.warn('Could not send reply', { error: serializeError(error) });
+      this.logger.warn('Could not send reply', { error: String(error) });
     }
   }
 }

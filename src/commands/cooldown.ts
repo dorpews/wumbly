@@ -8,7 +8,7 @@ function scopeKey(ctx: CommandContext, scope: CooldownScope): string {
     case 'guild':
       return ctx.message.guildId ?? 'dm';
     case 'channel':
-      return ctx.message.channelId;
+      return ctx.message.channelId ?? 'unknown';
     case 'global':
       return '*';
   }

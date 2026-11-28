@@ -1,13 +1,4 @@
-import type {
-  Guild,
-  GuildMember,
-  Message,
-  MessagePrepareInput,
-  MessageSendOptions,
-  ReplyOptions,
-  TextBasedChannel,
-  User,
-} from '@fluxerjs/core';
+import type { Channel, Guild, GuildMember, Message, User } from '../platform/types';
 import type { Client } from '../client';
 import type { Awaitable } from '../types';
 import type { Command } from './command';
@@ -30,7 +21,7 @@ export interface CooldownOptions {
 }
 
 /** Options accepted by {@link CommandContext.reply}. */
-export type ReplyInput = string | (MessageSendOptions & ReplyOptions);
+export type ReplyInput = string | Record<string, unknown>;
 
 /** Everything a command receives when it runs. */
 export interface CommandContext {
@@ -43,13 +34,13 @@ export interface CommandContext {
   readonly input: string;
   /** `args` joined back together. */
   readonly rest: string;
-  readonly channel: TextBasedChannel | null;
+  readonly channel: Channel | null;
   readonly guild: Guild | null;
   readonly member: GuildMember | null;
   /** Reply to the triggering message. */
-  reply(options: ReplyInput, replyOptions?: ReplyOptions): Promise<Message>;
+  reply(options: ReplyInput): Promise<Message>;
   /** Send in the same channel without a reply reference. */
-  send(options: MessagePrepareInput): Promise<Message>;
+  send(options: ReplyInput): Promise<Message>;
 }
 
 /** Options accepted by {@link Command}. */
