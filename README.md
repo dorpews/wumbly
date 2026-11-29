@@ -178,6 +178,55 @@ client.register(command, event);
 
 `client.commands.list()`, `client.commands.get('name')`, `client.reload()` and `client.stop()` are available on the client.
 
+## Permissions
+
+Guild members expose computed permissions. They are recalculated on access, so role changes show up immediately.
+
+```ts
+import { PermissionFlags } from 'wumbly';
+
+client.on('messageCreate', async (message) => {
+  const member = message.member;
+  if (!member) return;
+
+  if (member.has(PermissionFlags.ManageChannels)) {
+    // guild-level permission
+  }
+
+  const allowed = member.permissionsIn(message.channel).has(PermissionFlags.SendMessages);
+  if (!allowed) return message.reply('I cannot send messages here.');
+});
+```
+
+Guild owners and administrators get every permission, and channel checks apply the @everyone, role and member overwrites in that order.
+
+Overwrites are edited through REST:
+
+```ts
+import { OverwriteType, PermissionFlags } from 'wumbly';
+
+await channel.permissionOverwrites.edit(channel.guildId, {
+  type: OverwriteType.Role,
+  deny: PermissionFlags.SendMessages,
+});
+
+await channel.permissionOverwrites.delete(channel.guildId);
+```
+
+`edit` replaces the whole allow/deny pair, it is not a partial update. The manager also exposes `cache`, `get`, `has`, `values` and `toArray`.
+
+Guilds are normalized when cached: `guild.ownerId`, `guild.roles` and `guild.members.me` are filled from the gateway payload, and members received with the guild land in `guild.members.cache`. When `GUILD_CREATE` omits `owner_id`, wumbly fetches `GET /guilds/:id` once before emitting `guildCreate`.
+
+## Logging
+
+`PlatformClient` accepts `logLevel` (`debug`, `info`, `warn`, `error`). The default is `info`. `debug` prints gateway and voice payloads.
+
+```ts
+const client = new Client({
+  client: { logLevel: 'debug' },
+});
+```
+
 ## Voice
 
 Voice is optional and never bundled. Native voice stacks ship platform-specific binaries, which are a problem on Termux/Android, especially on 32-bit builds. Wumbly has no native dependencies.

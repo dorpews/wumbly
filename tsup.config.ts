@@ -8,6 +8,7 @@ export default defineConfig({
     events: 'src/events/index.ts',
     voice: 'src/voice/index.ts',
     loader: 'src/loaders/index.ts',
+    permissions: 'src/platform/permissions.ts',
   },
   format: ['esm', 'cjs'],
   target: 'node20',
